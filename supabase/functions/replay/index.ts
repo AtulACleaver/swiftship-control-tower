@@ -26,7 +26,7 @@ Deno.serve(async request => {
       if (!saved.ok) return new Response(null, { status: 502 })
     }
     url.searchParams.set("workspace", "eq." + workspace)
-    url.searchParams.set("select", "order_id,kind,source_id,version,action,previous_status,note,cents,created_at")
+    url.searchParams.set("select", "order_id,kind,source_id,version,action,previous_status,note,cents,outcome,amount_cents,created_at")
     url.searchParams.set("order", "created_at.desc,version.desc")
     const events = await fetch(url, { headers })
     if (!events.ok) return new Response(null, { status: 502 })
