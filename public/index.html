@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f2b30">
+  <title>SwiftShip | Operations overview</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -8 48 48'%3E%3Crect x='-6' y='-8' width='48' height='48' rx='10' fill='%230f2b30'/%3E%3Cpath fill='%2399efbd' d='M1 3h10l10 13-10 13H1l10-13zm14 0h10l10 13-10 13H15l10-13z'/%3E%3C/svg%3E">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body class="loading">
+<header class="bar"><div class="wrap">
+  <a class="brand" href="#overview"><svg viewBox="0 0 36 32" width="30" fill="currentColor" aria-hidden="true"><path d="M1 3h10l10 13-10 13H1l10-13zm14 0h10l10 13-10 13H15l10-13z"/></svg>SwiftShip</a>
+  <nav aria-label="Main"><a href="#overview">Overview</a><a href="#exceptions">Exceptions</a><button id="quality">Data quality</button><button disabled id="audit">Audit log</button></nav>
+</div></header>
+<main id="overview">
+  <section class="deck"><div class="wrap">
+    <div class="heading">
+      <h1>Operations overview</h1>
+      <div class="controls">
+        <select id="carrier" aria-label="Carrier"><option value="">All carriers</option></select>
+        <select id="tier" aria-label="Customer tier"><option value="">All tiers</option></select>
+        <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export CSV</button>
+      </div>
+    </div>
+    <div id="error" role="alert" hidden>Unable to load the report. <button onclick="location.reload()">Retry</button></div>
+    <p id="summary" class="sr" aria-live="polite"></p>
+    <div id="metrics">
+      <div class="total"><strong id="total">&nbsp;</strong><span id="totalNote"></span></div>
+      <button class="stat" id="statSla"></button>
+      <button class="stat" id="statBill"></button>
+      <button class="stat" id="statData"></button>
+    </div>
+    <div class="filter-title"><h2>Filter by exception</h2><button id="resetKind" class="reset" hidden>Reset exception type</button></div>
+    <div id="convoy" role="group" aria-label="Filter the queue by exception"></div>
+    <div id="legend"></div>
+  </div></section>
+  <div class="wrap work">
+    <section class="carriers" aria-labelledby="carrierTitle">
+      <div class="carriers-title"><h2 id="carrierTitle">Filter by carrier</h2><button id="resetCarrier" class="reset" hidden>Reset carrier</button></div>
+      <div id="lanes"></div>
+    </section>
+    <section id="exceptions">
+      <div class="heading"><h2>Exception queue <span id="count"></span></h2>
+        <div class="controls">
+          <button id="clear" class="quiet" hidden>Clear filters</button>
+          <input type="search" placeholder="Search order ID" aria-label="Search order ID" id="search">
+          <select id="kind" aria-label="Exception type"><option value="">All exceptions</option></select>
+        </div>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Order ID</th><th>Carrier</th><th>Tier</th><th>Exception</th><th>What happened</th><th>Recommended action</th><th>Status</th><th>At risk</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div id="empty" hidden>No matching exceptions. <button id="reset">Clear filters</button></div>
+      <footer><span id="range"></span><span id="date">Loading shipment data...</span><button id="prev">Previous</button><button id="next">Next</button></footer>
+    </section>
+  </div>
+</main>
+<dialog aria-labelledby="dialogTitle"><form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form><div id="details"></div></dialog>
+</body>
+</html>
