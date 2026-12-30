@@ -85,3 +85,14 @@ class ImportTests(unittest.TestCase):
         raw, reason = self.query("SELECT raw,reason FROM quarantine WHERE id=4")[0]
         self.assertEqual(json.loads(raw), path.read_text())
         self.assertIn("promised_at", reason)
+
+    def test_broken_csv_keeps_evidence_and_other_feeds(self):
+        path = self.folder / "orders.csv"
+        with path.open("a") as file:
+            file.write('NEW,"unterminated')
+        self.db.execute("DELETE FROM invoices")
+        stats = ingest(self.db, self.folder)
+        self.assertEqual(stats["invoices"], 62)
+        raw, reason = self.query("SELECT raw,reason FROM quarantine WHERE id=4")[0]
+        self.assertEqual(json.loads(raw), path.read_text())
+        self.assertIn("Invalid CSV", reason)

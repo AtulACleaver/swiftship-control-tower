@@ -23,8 +23,6 @@ SCHEMA = (
     "); "
 )
 STATUSES = {"PickedUp", "InTransit", "Delayed", "OutForDelivery", "Delivered"}
-
-
 KEYS = {"orders": "order_id", "events": "event_id", "invoices": "invoice_id"}
 COLUMNS = {
     "orders": {"order_id", "carrier", "tier", "promised_at", "status", "order_usd", "rate_usd"},
@@ -85,21 +83,25 @@ def batches(folder):
                          ("invoices", "invoices.csv")):
         with (folder / name).open(encoding="utf-8-sig", errors="surrogateescape", newline="") as file:
             if source != "events":
-                reader = csv.DictReader(file)
-                columns = reader.fieldnames or []
-                missing = COLUMNS[source].difference(columns)
-                if missing or len(columns) != len(set(columns)) or "" in columns:
-                    reason = "Duplicate or empty CSV column name"
+                try:
+                    reader = csv.DictReader(file, strict=True)
+                    columns = reader.fieldnames or []
+                    missing = COLUMNS[source].difference(columns)
                     if missing:
-                        reason = "Missing CSV columns: " + ", ".join(sorted(missing))
+                        raise ValueError("Missing CSV columns: " + ", ".join(sorted(missing)))
+                    if len(columns) != len(set(columns)) or "" in columns:
+                        raise ValueError("Duplicate or empty CSV column name")
+                    rows = list(reader)
+                except (csv.Error, ValueError) as error:
+                    # Broken quoting can make row boundaries unreliable.
                     file.seek(0)
-                    yield source, [file.read()], reason
-                else:
-                    yield source, reader, None
+                    yield source, [file.read()], f"Invalid CSV: {error}"
+                    continue
+                yield source, rows, None
                 continue
             try:
                 rows = json.load(file)
-            except json.JSONDecodeError as error:
+            except (ValueError, RecursionError) as error:
                 file.seek(0)
                 yield source, [file.read()], f"Invalid tracking JSON: {error}"
                 continue
