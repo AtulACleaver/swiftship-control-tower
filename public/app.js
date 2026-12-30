@@ -94,7 +94,6 @@ function filterButton(parent, name, id) {
 function overview() {
   const data = report
   byId("offline").hidden = !data.read_only
-  byId("snapshot").textContent = "Snapshot · " + data.snapshot
   const lanes = [...data.carrier_options]
   options("carrier", data.carriers)
   options("tier", data.tiers)
@@ -116,8 +115,7 @@ function overview() {
     const row = data.by_kind.find(item => item.name === name) || {cents: 0, count: 0, amount: "$0.00"}
     const orders = plural(row.orders || 0, "order")
     const amount = row.cents ? row.amount : ""
-    const note = row.cents ? (100 * row.cents / data.total_cents).toFixed(1) + "% of total"
-      : row.count ? "No added cost" : "None in this view"
+    const note = row.cents ? "" : row.count ? "No added cost" : "None in this view"
     const label = [name, orders, [amount, note].filter(Boolean).join(" ")].filter(Boolean).join(", ")
     const piece = filterButton(convoy, name, "kind")
     piece.className = kindClass[name] + (row.cents ? "" : row.count ? " hollow" : " none")
@@ -128,24 +126,20 @@ function overview() {
     const entry = filterButton(legend, name, "kind")
     entry.className = kindClass[name]
     entry.innerHTML = `<i class="key"></i><span>${name}</span><small>${orders}</small>
-      <p>${amount ? `<b>${amount}</b>` : ""}<small>${note}</small></p>`
+      <p>${amount ? `<b>${amount}</b>` : ""}${note ? `<small>${note}</small>` : ""}</p>`
     entry.title = label
   }
 
   // A carrier with no exposure in this tier still shows, so its filter can be cleared here.
   if (carrier && !lanes.some(row => row.name === carrier)) lanes.push({name: carrier, cents: 0, amount: "$0.00"})
-  const maximum = Math.max(...lanes.map(row => row.cents), 1)
   const box = byId("lanes")
-  box.classList.toggle("picked", Boolean(carrier))
   for (const node of [...box.children]) {
     if (!lanes.some(row => row.name === node.dataset.name)) node.remove()
   }
   for (const row of lanes) {
     const lane = filterButton(box, row.name, "carrier")
-    if (!lane.children.length) lane.innerHTML = "<span></span><b></b><i></i>"
-    lane.children[0].innerHTML = `${clean(row.name)} <small>${plural(row.orders || 0, "order")}</small>`
-    lane.children[1].textContent = row.amount
-    lane.children[2].style.setProperty("--w", row.cents / maximum)
+    lane.innerHTML = `<span>${clean(row.name)}</span><small>${plural(row.orders || 0, "order")}</small>
+      <p>${row.cents ? `<b>${row.amount}</b>` : "<small>No added cost</small>"}</p>`
     box.append(lane)
   }
   byId("resetCarrier").hidden = !carrier
@@ -190,7 +184,7 @@ function queue() {
   for (const {id, items, cents} of orders.slice(start, end)) {
     const row = document.createElement("tr")
     const {carrier, tier} = items[0]
-    row.innerHTML = `<td><button>${clean(id)}</button></td>
+    row.innerHTML = `<td><button>${clean(id)}</button><span class="sub">${clean(carrier)}, ${clean(tier)}</span></td>
       <td>${clean(carrier)}</td><td>${clean(tier)}</td>
       <td>${lines(items, item => kindBadge(item.kind))}</td>
       <td>${lines(items, item => clean(headline(item)))}</td>
