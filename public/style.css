@@ -157,6 +157,7 @@ td:nth-child(5) {font-weight:550}
 td:nth-child(6) {color:var(--ink-2)}
 td:last-child {font-weight:650}
 .sub {display:none}
+.updated {display:block; color:var(--muted); line-height:1.4; font-size:var(--t-meta)}
 td button {padding:0; min-height:0; background:none !important; border:0; color:var(--teal); font-size:inherit; font-weight:650}
 tbody tr {cursor:pointer; transition:background-color .1s}
 tbody tr:hover {background:var(--hover)}
@@ -259,7 +260,7 @@ pre {background:var(--page); padding:12px; border-radius:var(--r-control); white
   tbody tr {display:grid; grid-template:"order order risk" auto "kind what status" auto / 178px 1fr auto; gap:12px 16px; padding:18px 20px; border-top:1px solid var(--rule)}
   tbody td {display:block; padding:0 !important; border:0}
   tbody td:nth-child(2) {display:none}
-  tbody td:nth-child(1) {grid-area:order; display:flex; align-items:baseline; gap:12px}
+  tbody td:nth-child(1) {grid-area:order; display:flex; flex-wrap:wrap; align-items:baseline; gap:12px}
   tbody td:nth-child(4) {grid-area:kind}
   tbody td:nth-child(5) {grid-area:what}
   tbody td:nth-child(7) {grid-area:status; text-align:right}
@@ -315,4 +316,39 @@ pre {background:var(--page); padding:12px; border-radius:var(--r-control); white
 }
 @media(prefers-reduced-motion:reduce) {
   *,*:before,*:after {animation:none !important; transition:none !important; scroll-behavior:auto !important}
+}
+
+#money {display:flex; flex-wrap:wrap; gap:8px 28px; padding-top:12px; border-top:1px solid var(--deck-line); color:var(--deck-text)}
+#money b {margin-left:6px; color:var(--signal); font-family:var(--display)}
+.workflow,#statuses,.workflow label,.resolution .wide:last-child {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+.workflow {justify-content:space-between; padding:0 20px 14px; gap:12px}
+.workflow label {color:var(--muted)}
+.workflow select {color:var(--ink); min-height:36px; padding-block:6px}
+#statuses {gap:6px}
+#statuses button {min-height:34px; padding:5px 10px; border-color:var(--rule); background:var(--well); gap:8px}
+#statuses b {color:var(--muted); font-variant-numeric:tabular-nums}
+#statuses button:hover {background:var(--hover)}
+#statuses button[aria-pressed=true] {background:var(--deck); color:white}
+#statuses button[aria-pressed=true] b {color:var(--signal)}
+#scope {color:var(--muted); font-size:var(--t-meta)}
+.resolution {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:14px; gap:12px}
+.resolution label {font-weight:600}
+.resolution input,.resolution select {width:100%; font-weight:400; margin-top:4px; background-color:var(--sheet)}
+.resolution .wide {grid-column:1/-1}
+.resolution .wide:last-child {justify-content:flex-end}
+@media(max-width:820px) {
+  #statuses {width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr))}
+  #statuses button {justify-content:center; font-size:14px; padding-inline:4px; min-height:40px}
+  .workflow label {margin-left:auto}
+  .resolution {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px) {
+  #money {display:grid; gap:6px}
+  #money b {float:right}
+  .workflow,#exceptions .heading {padding-inline:14px}
+  #statuses {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #statuses button {min-height:44px; justify-content:space-between; padding-inline:12px}
+  .workflow label {width:100%; justify-content:space-between}
+  .workflow select {min-height:44px}
+  .resolution button {justify-content:center}
 }

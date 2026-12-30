@@ -35,6 +35,11 @@
       <button class="stat" id="statBill"></button>
       <button class="stat" id="statData"></button>
     </div>
+    <div id="money" hidden aria-label="Case outcomes">
+      <span>Unresolved exposure <b id="outstanding"></b></span>
+      <span>Recovered <b id="recovered"></b></span>
+      <span>Payment prevented <b id="prevented"></b></span>
+    </div>
     <div class="filter-title"><h2>Exposure by exception</h2><button id="resetKind" class="reset" hidden>Reset exception type</button></div>
     <div id="convoy" role="group" aria-label="Filter the queue by exception"></div>
     <div id="legend"></div>
@@ -45,16 +50,28 @@
       <div id="lanes"></div>
     </section>
     <section id="exceptions">
-      <div class="heading"><h2>Exception queue <span id="count"></span></h2>
+      <div class="heading"><h2>Exception queue <span id="count" aria-live="polite"></span></h2>
         <div class="controls">
           <button id="clear" class="quiet" hidden>Clear filters</button>
           <input type="search" placeholder="Search order ID" aria-label="Search order ID" id="search">
           <select id="kind" aria-label="Exception type"><option value="">All exceptions</option></select>
         </div>
       </div>
-      <p id="scope" hidden>Rows show all risks for each matching order. CSV exports only matching exceptions. Search and exception type leave the overview totals unchanged.</p>
+      <div class="workflow">
+        <div id="statuses" role="group" aria-label="Filter exceptions by status"></div>
+        <label>Sort by
+          <select id="sort">
+            <option value="high">Highest exposure</option>
+            <option value="low">Lowest exposure</option>
+            <option value="recent">Recently updated</option>
+            <option value="old">Oldest updated</option>
+            <option value="id">Order ID</option>
+          </select>
+        </label>
+      </div>
+      <p id="scope" hidden></p>
       <div class="scroll"><table>
-        <thead><tr><th>Order ID</th><th>Carrier</th><th>Tier</th><th>Exception</th><th>What happened</th><th>Recommended action</th><th>Status</th><th>At risk</th></tr></thead>
+        <thead><tr><th>Order ID</th><th>Carrier</th><th>Tier</th><th>Exception</th><th>What happened</th><th>Recommended action</th><th>Status</th><th id="amountHeading">Order exposure</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
       <div id="empty" hidden>No matching exceptions. <button id="reset">Clear filters</button></div>
