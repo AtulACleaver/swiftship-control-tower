@@ -23,8 +23,25 @@ Atlas delivered **ORD-1042** three days late. The Enterprise policy estimates a 
 
 ![Annotated order drawer with the two decisions, tracking timeline, ERP promise and invoice evidence](docs/images/order-review.png)
 
-1. Add a note to the billing case and choose **Approve Dispute**. Close the drawer and check **Audit log**. Each decision belongs to one exception. **Escalate** and **Mark Resolved** also record decisions. No email or refund is issued.
+1. Search for **ORD-1042** and open it. Add a note to the billing case and choose **Approve Dispute**. Close the drawer and check **Audit log**. Each decision belongs to one exception. **Escalate** and **Mark Resolved** also record decisions. No email or refund is issued.
 2. With the search still on ORD-1042, select **Billing overcharge**. The queue keeps the full $205 order in view. **Export CSV** includes only the matching $50 exception.
+
+### Follow a case through resolution
+
+Select **Approved** to see the $50 case on its own. Choose **Escalate**, then find it under **Escalated**. Counts reflect the current search and filters. **Unresolved** includes Open, Approved and Escalated. **All** groups issues by order. Other tabs show individual cases and open the matching issue first.
+
+Sort by highest or lowest exposure, order ID, or the latest decision time in either direction. Cases without a decision come last in both date sorts. The CSV includes matching exceptions across all pages, with their statuses, timestamps and outcomes.
+
+Choose **Mark Resolved** and select the outcome. For example, record a $32.05 credit against the $50 billing case using a fictional reference. Confirming closes the full case. The $155 delivery issue stays open.
+
+| Measure | What changes after the credit |
+| --- | --- |
+| Original exposure | Remains $1,636.25 for this batch |
+| Unresolved exposure | Falls to $1,586.25 because the $50 case closed |
+| Recovered | Increases by $32.05, the credit received |
+| Payment prevented | Stays at $0.00. Only an avoided payment counts here. |
+
+These are operator-reported amounts. Finance still needs to check the reference against its records. Only use a financial outcome for an invoice. A valid charge, an accepted loss or an operational fix adds nothing to recovery. Historical decisions without an outcome also contribute zero.
 
 ### Why can fixing a record increase exposure?
 
@@ -96,7 +113,7 @@ Open [localhost](http://127.0.0.1:8080). The API reads the local SQLite snapshot
 
 ### Reproduce the results in a fresh checkout
 
-**All 36 automated tests passed** on the sample batch. They cover ingestion, financial rules, report accuracy, dashboard filters, replay and case decisions. Run the last command on its own to [check the test suite](tests/) without regenerating the sample files.
+**All 40 automated tests passed** on the sample batch. They cover ingestion, financial rules, report accuracy, dashboard filters, replay and case decisions. Run the last command on its own to [check the test suite](tests/) without regenerating the sample files.
 
 ```sh
 python3 -m swiftship.seed
