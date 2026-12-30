@@ -100,7 +100,6 @@ function overview() {
   options("kind", data.kinds)
   const [carrier, tier, kind] = ["carrier", "tier", "kind"].map(id => byId(id).value)
   byId("date").textContent = "As of " + data.snapshot
-  byId("totalNote").textContent = `at risk across ${plural(data.count, "exception")}`
   byId("summary").textContent = `${data.total} at risk, ${data.count} exceptions, SLA breach rate ${data.rate}`
   byId("total").textContent = data.total
   stat("statSla", data.rate, `${data.breaches} of ${data.active}`, "active orders breached SLA", kind === "SLA breach")
