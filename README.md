@@ -1,10 +1,12 @@
 # SwiftShip Control Tower
 
-[Live dashboard](https://swiftship-ops-atul-2026.vercel.app) · [Illustrated walkthrough](#illustrated-walkthrough) · [Case review and emails](PART_C.md) · [Customer handover](CUSTOMER_HANDOVER.md) · [Run locally](#run-locally)
+**[Open the live dashboard ↗](https://swiftship-control-tower.vercel.app)** · [Walkthrough](#illustrated-walkthrough) · [Case review](PART_C.md) · [Customer handover](CUSTOMER_HANDOVER.md) · [Run locally](#run-locally)
 
-SwiftShip compares what it promised customers, what carriers delivered and what they billed. In this fictional batch, **29 exceptions across 21 order IDs put $1,636.25 at risk**. Open the dashboard without a login or API key.
+SwiftShip matches orders, tracking scans and invoices to find late deliveries and billing errors. The fictional sample flags **$1,636.25 at risk across 29 exceptions** on 21 order IDs.
 
-[![SwiftShip overview showing total exposure, the four exception types, carrier totals and the highest-risk orders](docs/images/overview.png)](https://swiftship-ops-atul-2026.vercel.app)
+[![SwiftShip overview showing total exposure, the four exception types, carrier totals and the highest-risk orders](docs/images/overview.png)](https://swiftship-control-tower.vercel.app)
+
+**Try it without signing in.** Open **ORD-1042** to see why a $50 billing dispute appears on a $205 order.
 
 | On the dashboard | How to read it |
 | --- | --- |
@@ -15,9 +17,9 @@ SwiftShip compares what it promised customers, what carriers delivered and what 
 
 ## Illustrated walkthrough
 
-### Why does a $50 overcharge appear on a $205 order?
+### Review an order
 
-Search for **ORD-1042** and open the row. Atlas delivered three days late. The Enterprise policy estimates a **$155 credit** on a $1,550 order. Atlas also billed $150 against a $100 rate. The **$50 overcharge** is a separate decision.
+Atlas delivered **ORD-1042** three days late. The Enterprise policy estimates a **$155 credit** on a $1,550 order. Atlas also billed $150 against a $100 rate. The **$50 overcharge** is a separate decision.
 
 ![Annotated order drawer with the two decisions, tracking timeline, ERP promise and invoice evidence](docs/images/order-review.png)
 
@@ -40,6 +42,8 @@ Check **Replay history** and refresh to confirm the change persisted. For the ot
 
 ## How the data moves
 
+Python and SQLite handle matching and calculations. The dashboard uses HTML, CSS and JavaScript. Vercel serves the app, and Supabase stores demo corrections and decisions.
+
 ```mermaid
 flowchart LR
     A["ERP orders · CSV"] --> D["Validate and deduplicate"]
@@ -58,7 +62,7 @@ flowchart LR
 
 At the 30 December 2026 cutoff (12:00 UTC), 11 of 58 active orders had missed their delivery promise (19.0%). The four stalled shipments are already among the overdue orders. Confirming losses or monthly savings would require settlement records and a representative month of data.
 
-| Exception Type | Flags | Exposure |
+| Exception type | Flags | Exposure |
 | --- | ---: | ---: |
 | SLA breach | 11 | $961.25 |
 | Billing overcharge | 11 | $585.00 |
@@ -72,7 +76,7 @@ At the 30 December 2026 cutoff (12:00 UTC), 11 of 58 active orders had missed th
 | Atlas | 5 | $306.25 |
 | Unknown | 2 | $90.00 |
 
-| Top 3 Ranked Fixes | Flags | Exposure |
+| Highest-value fixes | Flags | Exposure |
 | --- | ---: | ---: |
 | Prevent late deliveries | 7 | $670.00 |
 | Escalate overdue orders | 4 | $291.25 |
@@ -106,7 +110,9 @@ python3 -m unittest discover -v
 
 The seed command rewrites the sample files. The first import reads 62 orders, 239 scans and 63 invoices. It stores 60 orders, 237 scans and 62 invoices, skips two duplicates and quarantines three records. The second import skips 361 duplicates and recognizes the three existing rejections. For a closer look, run `sqlite3 -readonly data/swiftship.sqlite < inspect.sql` with the SQLite CLI.
 
-## How the rules work
+<details>
+<summary><strong>How the financial and matching rules work</strong></summary>
+
 
 - [Ingestion](swiftship/ingest.py) accepts UTC timestamps and day-first dates, treats both as UTC and converts USD to integer cents. A rejected record keeps its input and reason. If broken quoting, missing columns or invalid JSON make a file unsafe to split, the whole file goes to quarantine. Other feeds still load.
 - [Reconciliation](swiftship/reconcile.py) groups each feed separately before matching orders. Four scans and two bills must still count as two bills. Scans after the cutoff are ignored.
@@ -115,8 +121,14 @@ The seed command rewrites the sample files. The first import reads 62 orders, 23
 - **Conflicts** include tracking on a cancelled order and a non-delivery scan at or after delivery. ORD-9999 has no ERP match. Its invoice counts in full under Unknown and its scan adds no extra dollars.
 - [Part C](swiftship/diagnose.py) uses SQLite evidence and templates. Run `python3 -m swiftship.diagnose` to regenerate the report. The check compares the saved file with a fresh rendering. It catches edits and stale data but cannot detect a mistake shared by both renderings. [Tests](tests/test_diagnose.py) check specific amounts, timestamps and changes in ranking.
 
-## What gets saved
+</details>
+
+<details>
+<summary><strong>What gets saved in each workspace</strong></summary>
+
 
 The [browser](public/) calls a [Python API](api/dashboard.py). Each request starts with a private in-memory copy of the sample, applies [saved corrections](swiftship/replay.py) and recalculates the report. Replay validates one field at a time. Conflicting IDs, ambiguous records and broken files need source review. [Case decisions](swiftship/actions.py) use version checks so two tabs cannot silently overwrite each other.
 
 [Storage](swiftship/storage.py) uses `data/replays.sqlite` locally. The hosted app uses a server-only `REPLAY_TOKEN` to call the [Supabase Edge Function](supabase/functions/replay/index.ts). The [migrations](supabase/migrations/) define private replay and audit tables. A 30-day browser cookie identifies a demo workspace. It does not authenticate a person. If storage is unavailable the dashboard labels the original sample read-only and hides saved decisions until a successful reload.
+
+</details>

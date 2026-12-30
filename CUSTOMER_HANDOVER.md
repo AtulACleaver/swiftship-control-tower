@@ -1,6 +1,6 @@
 # swiftship logistics | operations handover
 
-*for the VP of Operations → [open the live dashboard](https://swiftship-ops-atul-2026.vercel.app)*
+*for the VP of Operations → [open the live dashboard](https://swiftship-control-tower.vercel.app)*
 
 I went through the sample of orders, carrier scans, and invoices, and the issue is clear. three systems don’t talk to each other, so late deliveries, bad invoices, and unlinked records sit unresolved until someone catches them by hand.
 
