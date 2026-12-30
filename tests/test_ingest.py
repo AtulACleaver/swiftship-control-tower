@@ -63,3 +63,25 @@ class ImportTests(unittest.TestCase):
         self.feed.write_text("[{")
         self.assertEqual(ingest(self.db, self.folder)["quarantined"], 1)
         self.assertEqual(self.query("SELECT COUNT(*) FROM events"), [(237,)])
+
+    def test_bad_rows_do_not_hide_later_invoices(self):
+        path = self.folder / "invoices.csv"
+        with path.open("ab") as file:
+            file.write(b"BAD,ORD-1001,90,extra\nBAD2,ORD-1002,\xff\nGOOD,ORD-1003,25\n")
+        stats = ingest(self.db, self.folder)
+        self.assertEqual(stats["quarantined"], 2)
+        self.assertEqual(stats["invoices"], 1)
+        extra, corrupt = self.query("SELECT raw, reason FROM quarantine WHERE id>3 ORDER BY id")
+        self.assertIn("extra", extra[0])
+        self.assertIn("Extra CSV", extra[1])
+        self.assertIn("UTF-8", corrupt[1])
+        self.assertEqual(json.loads(corrupt[0])["amount_usd"].encode("utf8", "surrogateescape"), b"\xff")
+        self.assertEqual(ingest(self.db, self.folder)["already quarantined"], 5)
+
+    def test_missing_column_preserves_file(self):
+        path = self.folder / "orders.csv"
+        path.write_text("order_id,carrier\nNEW,Atlas\n")
+        ingest(self.db, self.folder)
+        raw, reason = self.query("SELECT raw,reason FROM quarantine WHERE id=4")[0]
+        self.assertEqual(json.loads(raw), path.read_text())
+        self.assertIn("promised_at", reason)
