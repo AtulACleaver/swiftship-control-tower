@@ -40,14 +40,25 @@ def load(url, workspace, change=None):
                 raise ValueError("Expected a record ID and correction.")
             replay(db, change["record_id"], change["correction"])
             change["correction"] = change["correction"].strip()
-        saved = history(workspace, change or {})
+        # Load both histories before applying any saved corrections.
+        try:
+            events = history(workspace, {"audit": True})
+            saved = history(workspace, change or {})
+        except (OSError, sqlite3.Error):
+            if change or action:
+                raise
+            result = dashboard(db, **filters)
+            result.update(read_only=True, history=[], audit=[])
+            for item in result["queue"]:
+                item.update(status="Unavailable", choices=[])
+            return result
+
         for item in saved:
             if change and item["record_id"] == change["record_id"]:
                 continue
             replay(db, item["record_id"], item["correction"])
         result = dashboard(db, **filters)
         result["history"] = saved
-        events = history(workspace, {"audit": True})
         apply_history(result, events)
         if action:
             entry = decision(result, action)

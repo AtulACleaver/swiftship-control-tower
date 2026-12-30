@@ -18,13 +18,14 @@
 <main id="overview">
   <section class="deck"><div class="wrap">
     <div class="heading">
-      <h1>Operations overview</h1>
+      <div><h1>Operations overview</h1><span id="snapshot"></span></div>
       <div class="controls">
         <select id="carrier" aria-label="Carrier"><option value="">All carriers</option></select>
         <select id="tier" aria-label="Customer tier"><option value="">All tiers</option></select>
         <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export CSV</button>
       </div>
     </div>
+    <div id="offline" role="alert" hidden>Read only. Showing the original sample without saved corrections or decisions. <button onclick="location.reload()">Retry</button></div>
     <div id="error" role="alert" hidden>Unable to load the report. <button onclick="location.reload()">Retry</button></div>
     <p id="summary" class="sr" aria-live="polite"></p>
     <div id="metrics">
@@ -33,6 +34,7 @@
       <button class="stat" id="statBill"></button>
       <button class="stat" id="statData"></button>
     </div>
+    <p class="policy">Exposure includes estimated SLA credits. Stalls add no extra charge. Resolving a case does not confirm a refund.</p>
     <div class="filter-title"><h2>Filter by exception</h2><button id="resetKind" class="reset" hidden>Reset exception type</button></div>
     <div id="convoy" role="group" aria-label="Filter the queue by exception"></div>
     <div id="legend"></div>
@@ -50,6 +52,7 @@
           <select id="kind" aria-label="Exception type"><option value="">All exceptions</option></select>
         </div>
       </div>
+      <p id="scope" hidden>Rows show all risks for each matching order. CSV exports only matching exceptions. Search and exception type leave the overview totals unchanged.</p>
       <div class="scroll"><table>
         <thead><tr><th>Order ID</th><th>Carrier</th><th>Tier</th><th>Exception</th><th>What happened</th><th>Recommended action</th><th>Status</th><th>At risk</th></tr></thead>
         <tbody id="rows"></tbody>

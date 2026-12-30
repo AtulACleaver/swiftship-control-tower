@@ -70,8 +70,11 @@ h1 {font-size:var(--t-title); font-weight:650; letter-spacing:-.4px; line-height
 .deck select,.deck .controls button {background-color:var(--deck-2); border-color:var(--deck-line); color:#fff}
 .deck select {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M3 5l4 4 4-4' stroke='%23b4cbcc' fill='none' stroke-width='1.6'/%3E%3C/svg%3E")}
 .deck select:hover,.deck .controls button:hover:not(:disabled) {background-color:var(--deck-3)}
-#error {padding:12px 0}
-#error button {color:var(--ink); margin-left:8px}
+#snapshot,.policy {color:var(--deck-text); font-size:var(--t-body)}
+.policy {margin:6px 0 0}
+#scope {padding:0 20px 12px; margin:0}
+#offline,#error {padding:12px 0}
+#offline button,#error button {color:var(--ink); margin-left:8px}
 #metrics {display:flex; align-items:flex-end; gap:8px; margin:16px 0}
 .total {margin-right:auto}
 .total strong {display:block; font-size:var(--t-hero); line-height:1.05; font-weight:700; letter-spacing:-1.6px}

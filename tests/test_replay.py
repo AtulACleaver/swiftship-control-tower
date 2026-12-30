@@ -80,3 +80,15 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replay(db, "INV-BAD", "42")
         self.assertNotIn("field", pending(db)[-1])
+
+    def test_storage_outage_never_mixes_saved_and_baseline_data(self):
+        with patch("api.dashboard.history", side_effect=[[], OSError()]):
+            result = load("/", "one")
+        self.assertTrue(result["read_only"])
+        self.assertEqual(result["total"], "$1,636.25")
+        self.assertTrue(all(item["choices"] == [] for item in result["queue"]))
+        with patch("api.dashboard.history", side_effect=OSError()):
+            with self.assertRaises(OSError):
+                load("/", "one", dict(record_id="INV-BAD", correction="90"))
+            with self.assertRaises(OSError):
+                load("/", "one", dict(action="Escalate"))

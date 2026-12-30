@@ -7,8 +7,6 @@ const kindClass = {
   "Stalled shipment": "k-stall"
 }
 let report
-let lanes = []
-let wideQueue = null
 let page = 0
 let request
 const pageSize = 10
@@ -93,16 +91,11 @@ function filterButton(parent, name, id) {
 }
 
 // One order can have several exceptions, so count distinct order IDs.
-function orderCount(field, name) {
-  if (!wideQueue) return ""
-  const carrier = byId("carrier").value
-  const matches = wideQueue.filter(item => item[field] === name && (field === "carrier" || !carrier || item.carrier === carrier))
-  const count = new Set(matches.map(item => item.order_id)).size
-  return plural(count, "order")
-}
-
 function overview() {
   const data = report
+  byId("offline").hidden = !data.read_only
+  byId("snapshot").textContent = "Snapshot · " + data.snapshot
+  const lanes = [...data.carrier_options]
   options("carrier", data.carriers)
   options("tier", data.tiers)
   options("kind", data.kinds)
@@ -121,7 +114,7 @@ function overview() {
   convoy.classList.toggle("blank", !data.count)
   for (const name of Object.keys(kindClass)) {
     const row = data.by_kind.find(item => item.name === name) || {cents: 0, count: 0, amount: "$0.00"}
-    const orders = orderCount("kind", name)
+    const orders = plural(row.orders || 0, "order")
     const amount = row.cents ? row.amount : ""
     const note = row.cents ? (100 * row.cents / data.total_cents).toFixed(1) + "% of total"
       : row.count ? "No added cost" : "None in this view"
@@ -150,7 +143,7 @@ function overview() {
   for (const row of lanes) {
     const lane = filterButton(box, row.name, "carrier")
     if (!lane.children.length) lane.innerHTML = "<span></span><b></b><i></i>"
-    lane.children[0].innerHTML = `${clean(row.name)} <small>${orderCount("carrier", row.name)}</small>`
+    lane.children[0].innerHTML = `${clean(row.name)} <small>${plural(row.orders || 0, "order")}</small>`
     lane.children[1].textContent = row.amount
     lane.children[2].style.setProperty("--w", row.cents / maximum)
     box.append(lane)
@@ -191,6 +184,7 @@ function queue() {
   const start = page * pageSize
   const end = Math.min(start + pageSize, orders.length)
   const label = byId("kind").value ? "matching exception" : "exception"
+  byId("scope").hidden = !byId("kind").value && !byId("search").value.trim()
   byId("count").textContent = `${plural(orders.length, "order")}, ${plural(matches.length, label)}`
   byId("rows").replaceChildren()
   for (const {id, items, cents} of orders.slice(start, end)) {
@@ -281,6 +275,7 @@ function statusBadge(status) {
 }
 
 function auditTrail(events) {
+  if (report.read_only) return "<p>Saved decisions are unavailable.</p>"
   if (!events.length) return "<p>No decisions recorded yet.</p>"
   let html = ""
   for (const event of events) {
@@ -370,7 +365,6 @@ async function saveAction(item, action, panel) {
     const data = await response.json()
     if (!response.ok) throw Error(data.error)
     report = data
-    setWide(await loadWide())
     queue()
     overview()
     showOrder(order_id, item, action + " saved to the audit log.")
@@ -390,24 +384,6 @@ function reportUrl() {
   return "/api/dashboard?" + filters
 }
 
-// Filters narrow the report. Fetch the same tier unfiltered so totals and order counts stay complete.
-async function loadWide(signal) {
-  if (!byId("carrier").value) return null
-  try {
-    const url = new URL(reportUrl(), location)
-    url.searchParams.set("carrier", "")
-    const response = await fetch(url, {signal})
-    return response.ok ? await response.json() : null
-  } catch {
-    return null
-  }
-}
-
-function setWide(data) {
-  lanes = data ? data.by_carrier : report.by_carrier
-  wideQueue = data ? data.queue : report.queue
-}
-
 async function refresh() {
   byId("audit").disabled = true
   byId("quality").disabled = byId("statData").disabled = true
@@ -419,18 +395,17 @@ async function refresh() {
   byId("error").hidden = true
   try {
     const {signal} = request
-    const [response, others] = await Promise.all([fetch(reportUrl(), {signal}), loadWide(signal)])
+    const response = await fetch(reportUrl(), {signal})
     if (!response.ok) throw Error(response.status)
     const data = await response.json()
     if (signal.aborted) return
     report = data
-    setWide(others)
     document.body.classList.remove("loading", "failed")
     overview()
     page = 0
     queue()
     for (const id of ["rows", "prev", "next"]) byId(id).inert = false
-    byId("audit").disabled = false
+    byId("audit").disabled = Boolean(data.read_only)
     byId("quality").disabled = byId("statData").disabled = false
   } catch (error) {
     if (error.name === "AbortError") return
@@ -456,7 +431,8 @@ const fieldNames = {
 function qualityPanel(message = "") {
   const details = byId("details")
   details.innerHTML = `<h2 id="dialogTitle">Data quality</h2>
-    <p>Correct one rejected field, then replay that record. Changes stay in this browser’s demo.</p>
+    <p>${report.read_only ? "Read only. Saved corrections are unavailable." :
+      "Correct one rejected field and replay the record in this browser’s demo."}</p>
     <p class="success" role="status">${clean(message)}</p>
     <h3>Pending · ${report.quarantine.length}</h3>`
 
@@ -464,6 +440,10 @@ function qualityPanel(message = "") {
     const panel = document.createElement("section")
     panel.className = "repair"
     details.append(panel)
+    if (report.read_only) {
+      panel.textContent = item.source + " · " + item.reason
+      continue
+    }
     if (!fieldNames[item.field]) {
       panel.textContent = item.reason + ". Review the source file."
       continue
@@ -535,7 +515,6 @@ async function submitCorrection(record_id, correction, panel) {
       return
     }
     report = data
-    setWide(await loadWide())
     overview()
     page = 0
     queue()

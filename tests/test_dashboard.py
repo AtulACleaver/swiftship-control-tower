@@ -42,3 +42,9 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(data["total"], "$90.00")
         self.assertIsNone(data["queue"][0]["order"])
         self.assertEqual(dashboard(self.db, "Unknown", "Standard")["queue"], [])
+
+    def test_carrier_choices_keep_tier_totals(self):
+        all_carriers = dashboard(self.db, tier="Enterprise")
+        filtered = dashboard(self.db, "Atlas", "Enterprise")
+        self.assertEqual(filtered["carrier_options"], all_carriers["by_carrier"])
+        self.assertEqual(len(filtered["by_carrier"]), 1)

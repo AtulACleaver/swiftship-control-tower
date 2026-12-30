@@ -41,7 +41,12 @@ def history(workspace, change):
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     try:
         with urlopen(Request(ENDPOINT, body, headers), timeout=8) as response:
-            return json.load(response)
+            rows = json.load(response)
+            if not isinstance(rows, list):
+                raise OSError("Unexpected storage response")
+            return rows
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise OSError("Unreadable storage response") from error
     except HTTPError as error:
         if error.code == 409 and change.get("audit"):
             raise ValueError("This case has changed. Refresh before acting.") from error

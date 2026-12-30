@@ -21,7 +21,8 @@ def record(row):
 def breakdown(findings, field):
     rows = []
     for name, count, cents in summarize(findings, field):
-        rows.append(dict(name=name, count=count, cents=cents, amount=usd(cents)))
+        orders = {item.order_id for item in findings if getattr(item, field) == name}
+        rows.append(dict(name=name, count=count, orders=len(orders), cents=cents, amount=usd(cents)))
     return rows
 
 
@@ -48,14 +49,16 @@ def dashboard(db, carrier="", tier="", kind=""):
         key = finding.order_id
         order_totals[key] = order_totals.get(key, 0) + finding.cents
 
+    tier_findings = []
     cohort = []
     queue = []
     for finding in findings:
         carriers.add(finding.carrier)
         tiers.add(finding.tier)
-        if carrier and finding.carrier != carrier:
-            continue
         if tier and finding.tier != tier:
+            continue
+        tier_findings.append(finding)
+        if carrier and finding.carrier != carrier:
             continue
         cohort.append(finding)
         if kind and finding.kind != kind:
@@ -95,6 +98,7 @@ def dashboard(db, carrier="", tier="", kind=""):
         disputed=usd(sum(item.cents for item in bills)),
         quarantine=pending(db),
         by_carrier=breakdown(cohort, "carrier"),
+        carrier_options=breakdown(tier_findings, "carrier"),
         by_kind=breakdown(cohort, "kind"),
         queue=queue,
     )
