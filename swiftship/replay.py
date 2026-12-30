@@ -1,39 +1,44 @@
 import json
-import os
 import sqlite3
-from contextlib import closing
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from collections import Counter
 
-from .actions import local_actions
-from .ingest import normalize
+from .ingest import KEYS, InvalidField, normalize
 from .reconcile import AS_OF, utc
-from .seed import DATA
-
-ENDPOINT = "https://gkzoeqmaoelnxlapwvdv.supabase.co/functions/v1/replay"
-FIELDS = {
-    "orders": ("order_id", "carrier"),
-    "events": ("event_id", "occurred_at"),
-    "invoices": ("invoice_id", "amount_usd"),
-}
 
 
 def pending(db):
     rows = []
+    counts = Counter()
     for number, source, raw, reason in db.execute("SELECT * FROM quarantine ORDER BY id"):
+        item = dict(id=number, source=source, reason=reason)
+        rows.append(item)
         original = json.loads(raw)
-        key, field = FIELDS[source]
-        if not isinstance(original, dict) or key not in original:
-            rows.append(dict(id=number, source=source, reason=reason))
+        if not isinstance(original, dict):
             continue
-        rows.append(dict(id=number, source=source, reason=reason, original=original,
-                         record_id=original[key], field=field))
+        key = KEYS[source]
+        record_id = original.get(key)
+        if not isinstance(record_id, str) or not 1 <= len(record_id.strip()) <= 100:
+            continue
+        record_id = record_id.strip()
+        counts[record_id] += 1
+        item.update(original=original, record_id=record_id)
+        try:
+            normalize(source, original)
+        except InvalidField as error:
+            if error.field != key and str(error) == reason:
+                item["field"] = error.field
+
+    # A saved correction must identify exactly one rejected row.
+    for item in rows:
+        if counts[item.get("record_id")] > 1:
+            item.pop("field", None)
+            item["reason"] += ". Multiple rejected records share this ID"
     return rows
 
 
 def replay(db, record_id, correction):
     row = next((item for item in pending(db) if item.get("record_id") == record_id), None)
-    if not row or not record_id:
+    if not row or not record_id or "field" not in row:
         raise ValueError("Record is no longer pending. Refresh the queue.")
     if not isinstance(correction, str) or not 1 <= len(correction.strip()) <= 32:
         raise ValueError("Enter a corrected value.")
@@ -42,7 +47,7 @@ def replay(db, record_id, correction):
     corrected = row["original"].copy()
     corrected[row["field"]] = correction.strip()
     values = normalize(source, corrected)
-    if source == "orders" and values[1] not in ("Atlas", "Beacon", "Cobalt"):
+    if row["field"] == "carrier" and values[1] not in ("Atlas", "Beacon", "Cobalt"):
         raise ValueError("Choose a carrier from the sample feed.")
     if source == "events" and utc(values[3]) > AS_OF:
         raise ValueError("The scan must be on or before the dashboard cutoff.")
@@ -57,42 +62,3 @@ def replay(db, record_id, correction):
         except sqlite3.IntegrityError:
             raise ValueError("This ID is already in the feed. Review the existing record.") from None
         db.execute("DELETE FROM quarantine WHERE id=?", (row["id"],))
-
-
-def local_history(workspace, change):
-    with closing(sqlite3.connect(DATA / "replays.sqlite")) as db:
-        db.row_factory = sqlite3.Row
-        if change.get('audit'):
-            return local_actions(db, workspace, change.get('decision'))
-        db.execute("CREATE TABLE IF NOT EXISTS replays (workspace TEXT, record_id TEXT, "
-                   "correction TEXT, replayed_at TEXT DEFAULT CURRENT_TIMESTAMP, "
-                   "PRIMARY KEY(workspace, record_id))")
-        if change:
-            try:
-                with db:
-                    db.execute("INSERT INTO replays (workspace, record_id, correction) VALUES (?,?,?)",
-                               (workspace, change["record_id"], change["correction"]))
-            except sqlite3.IntegrityError:
-                raise ValueError("Already replayed. Refresh the queue.") from None
-        rows = db.execute("SELECT record_id, correction, replayed_at FROM replays "
-                          "WHERE workspace=? ORDER BY replayed_at DESC", (workspace,))
-        return [dict(row) for row in rows]
-
-
-def history(workspace, change):
-    token = os.getenv("REPLAY_TOKEN")
-    if not token and not os.getenv("VERCEL"):
-        return local_history(workspace, change)
-    if not token:
-        raise OSError("Missing replay configuration")
-    body = json.dumps(dict(workspace=workspace, **change)).encode()
-    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
-    try:
-        with urlopen(Request(ENDPOINT, body, headers), timeout=8) as response:
-            return json.load(response)
-    except HTTPError as error:
-        if error.code == 409 and change.get("audit"):
-            raise ValueError("This case has changed. Refresh before acting.") from error
-        if error.code == 409:
-            raise ValueError("Already replayed. Refresh the queue.") from error
-        raise

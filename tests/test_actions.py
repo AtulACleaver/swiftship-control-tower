@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from api.dashboard import load
-from swiftship.replay import local_history
+from swiftship.storage import local_history
 
 
 def billing_action(action, version):
@@ -16,7 +16,7 @@ class ActionTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        storage = patch("swiftship.replay.DATA", Path(folder.name))
+        storage = patch("swiftship.storage.DATA", Path(folder.name))
         history = patch("api.dashboard.history", side_effect=local_history)
         storage.start()
         history.start()

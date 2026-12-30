@@ -9,7 +9,8 @@ from uuid import UUID, uuid4
 from swiftship.actions import apply_history, decision
 from swiftship.dashboard import dashboard
 from swiftship.ingest import ingest
-from swiftship.replay import history, replay
+from swiftship.replay import replay
+from swiftship.storage import history
 from swiftship.seed import DATA
 
 

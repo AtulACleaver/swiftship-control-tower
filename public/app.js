@@ -443,6 +443,12 @@ async function refresh() {
 
 const fieldNames = {
   carrier: "Carrier",
+  tier: "Service tier",
+  status: "Status",
+  order_id: "Order ID",
+  promised_at: "Delivery promise (UTC)",
+  order_usd: "Order value (USD)",
+  rate_usd: "Contracted rate (USD)",
   occurred_at: "Scan time (UTC)",
   amount_usd: "Invoice total (USD)"
 }
@@ -463,14 +469,19 @@ function qualityPanel(message = "") {
       continue
     }
     const original = item.original[item.field] || "Missing"
-    let input = '<input name="value" required maxlength="32" autocomplete="off" placeholder="90.00">'
-    if (item.field === "carrier") {
-      input = `<select name="value" required>
-        <option value="">Select carrier</option>
-        <option>Atlas</option><option>Beacon</option><option>Cobalt</option>
-      </select>`
+    const timeField = ["occurred_at", "promised_at"].includes(item.field)
+    const choices = {
+      carrier: ["Atlas", "Beacon", "Cobalt"],
+      tier: ["Standard", "Enterprise"],
+      status: item.source === "orders" ? ["Active", "Cancelled"] :
+        ["PickedUp", "InTransit", "Delayed", "OutForDelivery", "Delivered"]
     }
-    if (item.field === "occurred_at") {
+    let input = '<input name="value" required maxlength="32" autocomplete="off">'
+    if (choices[item.field]) {
+      const options = choices[item.field].map(value => `<option>${value}</option>`)
+      input = `<select name="value" required><option value="">Choose a value</option>${options.join("")}</select>`
+    }
+    if (timeField) {
       input = '<input name="value" type="datetime-local" step="1" required>'
     }
     panel.innerHTML = `<div class="repair-title"><strong>${clean(item.record_id)}</strong>
@@ -486,14 +497,14 @@ function qualityPanel(message = "") {
     panel.querySelector("form").onsubmit = event => {
       event.preventDefault()
       let correction = event.target.elements.value.value.trim()
-      if (item.field === "occurred_at") {
+      if (timeField) {
         correction = new Date(correction + "Z").toISOString().replace(".000Z", "Z")
       }
       submitCorrection(item.record_id, correction, panel)
     }
   }
   if (!report.quarantine.length) {
-    details.insertAdjacentHTML("beforeend", "<p>All three sample records have been replayed.</p>")
+    details.insertAdjacentHTML("beforeend", "<p>No records are waiting for review.</p>")
   }
   if (report.history.length) {
     details.insertAdjacentHTML("beforeend", "<h3>Replay history</h3>")
