@@ -1,4 +1,3 @@
-"""Part B. Read a normalized SQLite snapshot and explain each exposure in cents."""
 import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass
@@ -32,7 +31,7 @@ def utc(stamp):
 
 
 def shipping(order, events, as_of, add):
-    """Events are oldest first. A delivery is terminal, even if a later scan conflicts."""
+    # The first delivery closes the shipment, even if a later scan conflicts.
     if order["status"] == "Cancelled":
         if events:
             add(CONFLICT, 0, "Verify cancellations", "Tracking on cancelled order",
@@ -77,7 +76,6 @@ def billing(order, invoices, add):
 
 
 def reconcile(db, as_of=AS_OF):
-    """Compute fresh results without modifying the imported source tables."""
     cursor = db.cursor()
     cursor.row_factory = sqlite3.Row
     orders = {o["order_id"]: o for o in cursor.execute("SELECT * FROM orders")}
@@ -123,7 +121,7 @@ def usd(cents):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Show exposure for the batch or one order.")
     parser.add_argument("--order", help="Explain an order, for example ORD-1042")
     args = parser.parse_args()
     db = sqlite3.connect((DATA / "swiftship.sqlite").as_uri() + "?mode=ro", uri=True)

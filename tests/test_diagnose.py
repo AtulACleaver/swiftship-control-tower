@@ -34,8 +34,16 @@ class DiagnosisTests(unittest.TestCase):
         self.assertIn("disputing $130.00 on invoice INV-1037 for order ORD-1037", dispute)
         self.assertIn("18 Dec 2026 at 18:00:00 UTC", dispute)
         self.assertIn("ORD-1056", update)
-        self.assertIn("13 Dec 2026 at 18:00:00 UTC", update)
+        self.assertIn("13 Dec 2026 at 18:00 UTC", update)
         self.assertNotIn("$", update)
+
+    def test_billing_pattern_follows_the_invoices(self):
+        self.assertIn("$25.00 excess appears on 7 invoices", self.report)
+        self.assertIn("Only INV-1042 exceeds its rate by exactly $50.00", self.report)
+        self.db.execute("UPDATE invoices SET amount_cents=12500 WHERE invoice_id='INV-1042'")
+        changed = render(self.db)
+        self.assertIn("$25.00 excess appears on 8 invoices", changed)
+        self.assertNotIn("Only INV-1042", changed)
 
     def test_edits_fail_verification(self):
         verify(self.db, self.report)

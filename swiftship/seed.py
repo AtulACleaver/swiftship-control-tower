@@ -1,4 +1,3 @@
-"""Generate a repeatable, fictional December batch. Never use the wall clock."""
 import csv
 import json
 from datetime import datetime, timedelta, timezone
