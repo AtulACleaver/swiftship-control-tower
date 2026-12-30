@@ -1,51 +1,59 @@
-# SwiftShip Logistics | Operations handover
+# swiftship logistics | operations handover
 
-For the VP of Operations · 30 December 2026, 12:00 UTC · [Open the dashboard](https://swiftship-ops-atul-2026.vercel.app)
+*for the VP of Operations → [open the live dashboard](https://swiftship-ops-atul-2026.vercel.app)*
 
-## Where I’d start
+I went through the sample of orders, carrier scans, and invoices, and the issue is clear. three systems don’t talk to each other, so late deliveries, bad invoices, and unlinked records sit unresolved until someone catches them by hand.
 
-Cobalt has the most money at risk overall. So why would I start a 30-day billing pilot with Beacon?
+## where I’d start
 
-When I looked at billing alone, **Beacon accounted for $300 of the $585** we flagged. Cobalt came to $185 and Atlas to $100. So we can check more than half of that amount by starting with one carrier.
+Cobalt has the most money at risk overall ($651.25), yet I’d start a 30-day billing pilot with **Beacon**.
 
-The four overdue orders can’t wait for the pilot. None has had a scan in over 48 hours. I’d have Operations call the carriers today and give each customer a time for the next update, even if we don’t have a delivery date yet.
+when you look at billing alone, **Beacon accounts for $300.00 of the $585.00** flagged across the batch (Cobalt is $185.00, Atlas is $100.00). starting with Beacon lets Finance test disputes on more than half the billing exposure without chasing three carriers at once.
 
-## What we found
+the **four overdue orders with no scan in over 48 hours** can’t wait for that pilot ($291.25 in potential credits). Operations should call those carriers today and give each customer a time for the next update, even without a firm delivery date.
 
-We compared 60 sample orders, 237 tracking updates and 62 invoices. We found 29 issues across 21 order IDs, with **$1,636.25 at risk**.
+## what we found
 
-| Where the money is | Amount at risk | What we know so far |
-| --- | ---: | --- |
-| 11 missed delivery promises | $961.25 | Seven orders arrived late ($670 in possible credits). The four still overdue account for $291.25. We’ve counted those four only once. |
-| 11 bills to review | $585.00 | We were billed $240 for cancelled orders and $225 above agreed rates. Another $120 looks like a duplicate. |
-| Three records that don’t line up | $90.00 | We have a scan and a $90 invoice (INV-X) with no matching order. Hold that bill. Beacon also shows delivery for a cancelled order (ORD-1037). Its charge is already in the $585 above. |
+we matched 60 valid ERP orders against 237 tracking updates and 62 invoices, and quarantined 3 broken rows instead of dropping them. that surfaced **29 exceptions across 21 orders**, putting **<u>$1,636.25 at risk</u>**.
 
-The delivery figures assume a credit of 10% of the order value for Enterprise customers and 5% for Standard. Finance should check the actual terms before we offer anyone a credit.
+11 missed delivery promises   $961.25   7 late ($670.00) + 4 open overdue ($291.25, counted once)
+11 bills to review            $585.00   $240.00 cancelled + $225.00 over rate + $120.00 duplicate
+3 records that don't line up   `$90.00` unmatched `ORD-9999` / `INV-X` ($90.00) + cancelled delivery `ORD-1037`
 
-## How much could we get back?
+Beacon delivered cancelled order `ORD-1037`, and its $130.00 charge is already included in the $585.00 billing total above.
 
-If we recover half of Beacon’s $300, that’s **$150 over the pilot**. We haven’t confirmed any recovery yet.
+those SLA numbers assume a 10% credit for Enterprise orders and 5% for Standard. Finance still needs to confirm the real contract terms before offering any credits.
 
-Across all three carriers, the same assumption gives us **$292.50 a month** if this sample represents a typical month. That already includes Beacon. I’d check a full month of invoices and track how long reviews take before drawing any conclusions about the estimated $18,000 monthly loss.
+## what we could get back
 
-## How I’d run the first 30 days
+if we recover half of Beacon’s $300.00 in flagged charges, the pilot brings back **$150.00** from one carrier on a batch this size. the same 50% assumption across all three carriers comes to **$292.50** per batch, which already includes Beacon.
 
-- **Day 1.** Assign a reviewer. In the demo, they can open an order, compare scans and invoices, correct rejected records and log decisions. Someone still needs to send the emails and arrange refunds.
-- **Week 1.** Finance checks Beacon’s rates, the $1 tolerance, cancellation fees and when two bills for one order are valid. Operations records delivery performance and review time per batch.
-- **Week 2.** IT sets up individual accounts in a private workspace with read-only access to ERP orders, cancellation times, scans, invoices and credit notes. Agree with Beacon on when to expect updates. Keep real data out of the public demo.
-- **Week 3.** Run the pilot alongside the current process. Finance checks each bill before raising a dispute. IT tests a missed update and a repeat import.
-- **Week 4.** Match credits to invoices, compare results with Week 1 and decide whether to bring in another carrier.
+a 60-order snapshot doesn’t prove the estimated **$18,000 monthly loss**. we need a full month of live invoices, confirmed credit notes, and actual hours spent reviewing batches before sizing true monthly savings.
 
-## If something goes wrong
+## day 1 and the first 30 days
 
-**A carrier misses an update.** Don’t wait 48 hours. Check the last import against the carrier’s portal, list affected orders, alert IT and the carrier, and request a manual export. Update overdue and Enterprise customers first. Once the feed resumes, IT loads the missing period and checks the counts and latest scans against the portal.
+**day 1 (works today):** Operations assigns one owner to triage the queue. in the live dashboard, that person already compares ERP promises, tracking scans, and invoices side by side, fixes rejected rows in **Data quality**, and logs dispute decisions in the **Audit log**, while teams still send emails and process refunds outside the tool.
 
-**Rejected records pile up.** Open **Data quality** at shift change. Verify the value against the source, correct it and select **Validate and replay**. Check replay history and any new issues. If you’re unsure, leave it pending and assign a reviewer. For repeated errors, conflicting IDs or a broken file, send IT an example and the last good export.
+**week 1 (lock the rules):** Finance verifies Beacon’s rate sheet, the $1.00 tolerance, cancellation fee rules, and when two bills on one order are valid. Operations times how long reviewing a batch takes so we have a baseline.
 
-**The dashboard switches to read-only.** You’re seeing the original sample without saved changes. Pause updates and tell IT. Once access returns, reload and check replay history and the audit log before trying again.
+**week 2 (IT and ERP access):** IT sets up authenticated accounts in a private workspace with read-only feeds for ERP orders (including cancellation timestamps), carrier scans, invoices, and credit notes, keeping real customer data off the public demo. the team also agrees with Beacon on daily update expectations.
 
-## What I’d ask on day 30
+**week 3 (shadow pilot):** Beacon runs through the dashboard alongside the current workflow. Finance checks every flagged invoice before raising a dispute, and IT tests one missed carrier feed and one duplicate batch upload.
 
-- **How much did we actually get back?** Aim for 50% of Beacon’s flagged amount. Match every refund or credit to a bill. Marking a case resolved doesn’t prove recovery. Report payments avoided separately.
-- **Are fewer orders late?** Aim for under 10% of active orders missing their deadline and at most two stalled shipments per comparable batch. The sample had 11 of 58 active orders past their deadline (19.0%) and four stalled. Use Week 1 live figures for comparison.
-- **Is the review taking less time?** Compare time per batch in Weeks 1 and 4. Every pending record should have an owner by shift end.
+**week 4 (close the loop):** Finance matches credit notes back to disputed invoices, compares week 4 review time and late-delivery rates against week 1, and decides whether to onboard Cobalt and Atlas next.
+
+## when something goes wrong
+
+**a carrier feed stops updating.** Operations checks the latest imported scan against the carrier’s portal instead of waiting 48 hours, lists the open orders, alerts IT and the carrier, and requests a manual export. the team updates overdue and Enterprise customers first. once the feed resumes, IT backfills the missed window and checks order counts and latest scans against the portal.
+
+**quarantined records pile up.** the shift lead opens **Data quality** at shift handoff, verifies the flagged value against the source file, enters the fix, and clicks **Validate and replay**, then checks **Replay history** for any new flags. if a value looks unclear, the reviewer leaves it pending with an assigned owner instead of guessing, and sends IT any repeated errors, conflicting IDs, or broken files along with the last clean export.
+
+**the dashboard drops to read-only.** workspace storage is temporarily unreachable, so the screen shows the baseline batch without saved edits or audit entries. the team pauses queue updates and notifies IT, then reloads and checks **Replay history** and the **Audit log** once storage returns.
+
+## day 30 metrics
+
+**real cash recovered:** we’re aiming for <u>50% of Beacon’s flagged billing charges</u>, matched to actual credit notes or refunds. **Mark Resolved** only records a workflow step, so Finance still verifies every credit and tracks payments avoided separately.
+
+**fewer late deliveries and stalls:** missed promises should drop from the sample rate of **19.0%** (11 of 58 active orders) to **under 10%**, with stalled shipments (over 48 hours without a scan) at **2 or fewer** per comparable batch against week 1 live figures.
+
+**less review time:** week 4 hours per batch should drop below week 1, and every pending quarantine record should have an owner by shift end.

@@ -1,7 +1,6 @@
 # SwiftShip Control Tower
 
 [Live dashboard](https://swiftship-ops-atul-2026.vercel.app) · [Illustrated walkthrough](#illustrated-walkthrough) · [Case review and emails](PART_C.md) · [Customer handover](CUSTOMER_HANDOVER.md) · [Run locally](#run-locally)
-<!-- Add the public 2 to 3 minute customer video link above once recorded. -->
 
 SwiftShip compares what it promised customers, what carriers delivered and what they billed. In this fictional batch, **29 exceptions across 21 order IDs put $1,636.25 at risk**. Open the dashboard without a login or API key.
 
