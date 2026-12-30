@@ -1,17 +1,20 @@
 # SwiftShip Control Tower
 
-Deterministic freight reconciliation and operations console connecting three disconnected systems—ERP order exports, carrier tracking webhooks, and billing invoices—to quantify financial exposure in integer cents and surface actionable exceptions.
+[Open the dashboard](https://swiftship-ops-atul-2026.vercel.app) · [Read the three diagnoses and two email drafts](PART_C.md)
 
-Built with Python 3.10+ (standard library only), SQLite, and vanilla HTML/CSS/JS. No external Python packages, login, or API keys are required.
+SwiftShip gets orders, tracking scans and invoices in separate files. This demo matches them by order ID and shows which deliveries and charges need attention. All records are fictional.
 
-- **Live Dashboard:** https://swiftship-ops-atul-2026.vercel.app
-- **Diagnosis & Correspondence Report:** [PART_C.md](PART_C.md)
+## Try it
 
----
+1. Search for **ORD-1042** and open the row. Atlas delivered three days late. The estimated customer credit is $155.00. Atlas also billed $150.00 against a $100.00 rate. The two risks add up to $205.00.
+2. Select **Billing overcharge**. The row still shows the whole order. Export CSV to see only the matching $50.00 billing exception. Carrier and tier change the overview totals. Search and exception type narrow the queue.
+3. Add a note, approve the dispute and open **Audit log**. You can also escalate or resolve a case. These decisions record work done. They don't send emails, issue credits or prove that money came back.
+4. Clear the filters. In **Data quality**, correct INV-BAD to `90.00` and replay it. In a fresh workspace the pending count falls from 3 to 2 and exposure rises from $1,636.25 to $1,726.25. The previously unreadable invoice is now visible to reconciliation.
+5. Other sample corrections are Atlas for ORD-1061 and 2 Dec 2026 at 17:00 UTC for EV-BAD. Open a private browser window for a separate demo workspace.
 
-## Baseline Snapshot (`2026-12-30T12:00:00Z`)
+## What the sample shows
 
-Across 62 raw ERP orders, 239 tracking events, and 63 invoices, ingestion isolates 3 malformed rows in quarantine and reconciliation surfaces **29 exceptions across 21 orders totaling $1,636.25 at risk**.
+At 12:00 UTC on 30 December 2026, **29 exceptions across 21 orders put $1,636.25 at risk**. Eleven of 58 active orders breached their delivery promise (19.0%). The sample measures exposure at a fixed cutoff. Actual losses and monthly savings would need settlement records and a representative month of data.
 
 | Exception Type | Flags | Exposure |
 | --- | ---: | ---: |
@@ -33,84 +36,43 @@ Across 62 raw ERP orders, 239 tracking events, and 63 invoices, ingestion isolat
 | Escalate overdue orders | 4 | $291.25 |
 | Block cancelled charges | 2 | $240.00 |
 
----
+The fixes above group exceptions by action. Part C ranks individual exceptions by dollars, so the two lists answer different questions.
 
-## Architecture & Pipeline
+## Run locally
 
-### 1. Safe, Idempotent Ingestion (`swiftship/seed.py`, `swiftship/ingest.py`)
-- **Messy Feed Normalization:** Parses mixed date formats (`DD/MM/YYYY` and textual UTC timestamps) into sortable UTC ISO-8601 strings and converts dollar amounts into integer cents to eliminate floating-point rounding drift.
-- **Deduplication & Conflict Isolation:** Re-running ingestion on the same batch leaves SQLite unchanged (`361` duplicates skipped on a second pass). Records sharing an ID with conflicting fields—and invalid rows such as missing carriers, unparseable dates, or non-numeric amounts—are routed to `quarantine` with the raw payload and rejection reason rather than dropped or overwritten.
-- **Timeline Ordering:** Stores raw payloads alongside normalized columns and sorts events chronologically by `occurred_at` so out-of-order webhooks reconstruct accurately.
+Use Python 3.10 or newer. The local app uses the standard library and SQLite. It needs no credentials.
 
-### 2. Deterministic Reconciliation (`swiftship/reconcile.py`)
-Each feed is grouped by `order_id` prior to matching across the union of order IDs, preventing many-to-many join multiplication when an order has multiple tracking scans and multiple invoices.
-
-- **SLA Breach:** Flags active orders whose first delivery (or snapshot cutoff if still open) exceeds `promised_at`. Models contractual credits at `10%` of order value for Enterprise and `5%` for Standard, rounded half-cent up (`(order_cents * pct + 50) // 100`).
-- **Billing Overcharge:** Disputes the full amount of any invoice on a cancelled order. For active orders, retains the invoice closest to the contracted shipping rate (breaking ties by `invoice_id`), flags extra invoices in full as potential duplicates, and flags base-invoice excess above a `$1.00` tolerance.
-- **Stalled Shipment:** Flags active, undelivered shipments with more than `48` hours of silence after their latest underway scan (`PickedUp`, `InTransit`, `Delayed`, or `OutForDelivery`).
-- **Orphan or Conflict:** Holds unmatched invoices at face value under `Unknown` carrier and flags orphan scans, tracking activity on cancelled orders, or non-delivery scans occurring at or after delivery.
-
-### 3. Root-Cause Diagnosis & Verification (`swiftship/diagnose.py`, `PART_C.md`)
-- Traces the top three exceptions by dollar impact (`ORD-1056`, `ORD-1042`, `ORD-1037`) directly to database order values, scan timelines, and billed vs. contracted rates.
-- Generates carrier dispute and customer update drafts from SQLite records. Running `python3 -m swiftship.diagnose --check` verifies the entire saved report against the live database and rejects any stale figure or ungrounded edit.
-
-### 4. Control Tower UI & Interactive Workflows (`public/`, `api/dashboard.py`, `swiftship/dashboard.py`)
-- **Operations Console:** Displays KPIs (total exposure, SLA breach rate, billing overcharges, quarantined count), exposure charts, carrier/tier/exception filters, order search, CSV export, and a side-by-side ERP, tracking timeline, and invoice evidence drawer.
-  - Inspect `ORD-1042` to see independent risks summed cleanly (`$155.00` SLA credit + `$50.00` invoice overcharge = `$205.00`).
-  - Inspect `ORD-9999` to see orphan invoice/tracking handling when no ERP order exists.
-- **Quarantine Replay (`swiftship/replay.py`):** Allows operators to correct rejected records in the UI (`INV-BAD` → `90.00`, `EV-BAD` → `2 Dec 2026, 17:00 UTC`, `ORD-1061` → `Atlas`) and re-run them through the same ingestion validation pipeline inside an isolated workspace overlay without mutating baseline exports.
-- **Disputes & Audit Log (`swiftship/actions.py`):** Supports structured case transitions (`Approve Dispute` for billing cases, `Escalate`, and `Mark Resolved`) with optimistic version checks and an append-only audit trail persisted to `data/replays.sqlite` locally or to PostgreSQL via an authenticated Supabase Edge Function (`supabase/`) in production.
-
----
-
-## Quick Start
-
-### Run the Dashboard Locally
 ```sh
 python3 serve.py
 ```
-Open http://127.0.0.1:8080.
 
-### Run the Pipeline, Reconciliation & Test Suite
-```sh
-python3 -m swiftship.seed            # Generate deterministic sample feeds
-python3 -m swiftship.ingest          # Ingest into data/swiftship.sqlite
-python3 -m swiftship.ingest          # Verify idempotency (0 new rows, 361 duplicates)
-python3 -m swiftship.reconcile       # Print exposure summary and top 3 fixes
-python3 -m swiftship.diagnose --check # Verify PART_C.md against SQLite
-python3 -m unittest discover -v      # Run all 28 unit and integration tests
-sqlite3 -readonly data/swiftship.sqlite < inspect.sql
-```
+Open [localhost](http://127.0.0.1:8080). The API reads the local SQLite snapshot if present. Otherwise it imports the sample feeds in memory. After editing a feed, run ingestion again. A conflicting ID goes to quarantine and keeps the existing record intact.
 
-Useful targeted reconciliation checks:
+### Reproduce the results in a fresh checkout
+
 ```sh
+python3 -m swiftship.seed
+python3 -m swiftship.ingest
+python3 -m swiftship.ingest
+python3 -m swiftship.reconcile
 python3 -m swiftship.reconcile --order ORD-1042
-python3 -m swiftship.reconcile --order ORD-1005
-python3 -m swiftship.reconcile --order ORD-1004
-python3 -m swiftship.reconcile --order ORD-9999
+python3 -m swiftship.diagnose --check
+python3 -m unittest discover -v
 ```
 
----
+The seed command rewrites the sample files. The first import reads 62 orders, 239 scans and 63 invoices. It stores 60 orders, 237 scans and 62 invoices, skips two duplicates and quarantines three records. The second import skips 361 duplicates and recognizes the three existing rejections. For a closer look, run `sqlite3 -readonly data/swiftship.sqlite < inspect.sql` with the SQLite CLI.
 
-## Repository Structure
+## How the rules work
 
-```text
-.
-├── api/dashboard.py              # HTTP API (GET report, POST replay & dispute actions)
-├── data/                         # Sample CSV/JSON feeds (SQLite DB generated locally)
-├── public/                       # Control Tower frontend (index.html, app.js, style.css)
-├── supabase/                     # Edge function & migrations for deployed workspace persistence
-├── swiftship/
-│   ├── seed.py                   # Reproducible sample data generator
-│   ├── ingest.py                 # Normalization, deduplication, and quarantine engine
-│   ├── reconcile.py              # Financial exposure rules and ranking
-│   ├── diagnose.py               # Top-3 evidence tracer and correspondence verifier
-│   ├── dashboard.py              # Filtered KPIs and side-by-side evidence builder
-│   ├── replay.py                 # Quarantine correction validation and workspace replay
-│   └── actions.py                # Dispute state machine and versioned audit log
-├── tests/                        # 28 tests covering ingest, reconcile, diagnose, replay, actions
-├── PART_C.md                     # Verified root-cause traces and correspondence drafts
-├── inspect.sql                   # Quick SQLite inspection queries
-├── serve.py                      # Local stdlib HTTP server (127.0.0.1:8080)
-└── vercel.json                   # Vercel serverless deployment configuration
-```
+- [Ingestion](swiftship/ingest.py) accepts UTC timestamps and day-first dates, treats both as UTC and converts USD to integer cents. A rejected record keeps its input and reason. If broken quoting, missing columns or invalid JSON make a file unsafe to split, the whole file goes to quarantine. Other feeds still load.
+- [Reconciliation](swiftship/reconcile.py) groups each feed separately before matching orders. Four scans and two bills must still count as two bills. Scans after the cutoff are ignored.
+- **Delivery** uses the first delivery scan, or the cutoff for an open order. A late active order incurs a modeled credit of 10% of order value for Enterprise or 5% for Standard, rounded half up to a cent. Over 48 hours without a new scan on an underway shipment also raises a stall. There is no separate stall fee.
+- **Billing** assumes one shipment per order and no cancellation fee. Hold cancelled bills in full. Without invoice dates, keep the invoice closest to the contracted rate, breaking ties by invoice ID. Hold other invoices as possible duplicates. If the retained bill exceeds the rate by more than $1, count the entire difference. SwiftShip would need to confirm these terms.
+- **Conflicts** include tracking on a cancelled order and a non-delivery scan at or after delivery. ORD-9999 has no ERP match. Its invoice counts in full under Unknown and its scan adds no extra dollars.
+- [Part C](swiftship/diagnose.py) uses SQLite evidence and templates. Run `python3 -m swiftship.diagnose` to regenerate the report. The check compares the saved file with a fresh rendering. It catches edits and stale data but cannot detect a mistake shared by both renderings. [Tests](tests/test_diagnose.py) check specific amounts, timestamps and changes in ranking.
+
+## What gets saved
+
+The [browser](public/) calls a [Python API](api/dashboard.py). Each request starts with a private in-memory copy of the sample, applies [saved corrections](swiftship/replay.py) and recalculates the report. Replay validates one field at a time. Conflicting IDs, ambiguous records and broken files need source review. [Case decisions](swiftship/actions.py) use version checks so two tabs cannot silently overwrite each other.
+
+[Storage](swiftship/storage.py) uses `data/replays.sqlite` locally. The hosted app uses a server-only `REPLAY_TOKEN` to call the [Supabase Edge Function](supabase/functions/replay/index.ts). The [migrations](supabase/migrations/) define private replay and audit tables. A 30-day browser cookie identifies a demo workspace. It does not authenticate a person. If storage is unavailable the dashboard labels the original sample read-only and hides saved decisions until a successful reload.
