@@ -1,0 +1,8 @@
+{
+  "outputDirectory": "public",
+  "functions": {
+    "api/dashboard.py": {
+      "includeFiles": "{data/*.csv,data/*.json,swiftship/*.py}"
+    }
+  }
+}
