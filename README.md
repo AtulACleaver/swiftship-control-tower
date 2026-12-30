@@ -1,20 +1,63 @@
 # SwiftShip Control Tower
 
-[Open the dashboard](https://swiftship-ops-atul-2026.vercel.app) · [Read the three diagnoses and two email drafts](PART_C.md)
+[Live dashboard](https://swiftship-ops-atul-2026.vercel.app) · [Illustrated walkthrough](#illustrated-walkthrough) · [Case review and emails](PART_C.md) · [Customer handover](CUSTOMER_HANDOVER.md) · [Run locally](#run-locally)
+<!-- Add the public 2 to 3 minute customer video link above once recorded. -->
 
-SwiftShip gets orders, tracking scans and invoices in separate files. This demo matches them by order ID and shows which deliveries and charges need attention. All records are fictional.
+SwiftShip compares what it promised customers, what carriers delivered and what they billed. In this fictional batch, **29 exceptions across 21 order IDs put $1,636.25 at risk**. Open the dashboard without a login or API key.
 
-## Try it
+[![SwiftShip overview showing total exposure, the four exception types, carrier totals and the highest-risk orders](docs/images/overview.png)](https://swiftship-ops-atul-2026.vercel.app)
 
-1. Search for **ORD-1042** and open the row. Atlas delivered three days late. The estimated customer credit is $155.00. Atlas also billed $150.00 against a $100.00 rate. The two risks add up to $205.00.
-2. Select **Billing overcharge**. The row still shows the whole order. Export CSV to see only the matching $50.00 billing exception. Carrier and tier change the overview totals. Search and exception type narrow the queue.
-3. Add a note, approve the dispute and open **Audit log**. You can also escalate or resolve a case. These decisions record work done. They don't send emails, issue credits or prove that money came back.
-4. Clear the filters. In **Data quality**, correct INV-BAD to `90.00` and replay it. In a fresh workspace the pending count falls from 3 to 2 and exposure rises from $1,636.25 to $1,726.25. The previously unreadable invoice is now visible to reconciliation.
-5. Other sample corrections are Atlas for ORD-1061 and 2 Dec 2026 at 17:00 UTC for EV-BAD. Open a private browser window for a separate demo workspace.
+| On the dashboard | How to read it |
+| --- | --- |
+| **1 · Overview** | Check exposure, the late delivery rate, flagged bills and rejected records. Carrier and tier narrow the financial totals. Data quality covers the whole batch. |
+| **2 · Exception type** | Select a segment to find affected orders. The hollow segment represents stalled shipments with no extra charge. |
+| **3 · Carrier** | Cobalt has the highest overall exposure. Beacon leads on billing alone, with $300 in flagged charges. |
+| **4 · Queue** | Open an order to see every issue behind its total. Search and exception type narrow the queue without changing the overview. |
+
+## Illustrated walkthrough
+
+### Why does a $50 overcharge appear on a $205 order?
+
+Search for **ORD-1042** and open the row. Atlas delivered three days late. The Enterprise policy estimates a **$155 credit** on a $1,550 order. Atlas also billed $150 against a $100 rate. The **$50 overcharge** is a separate decision.
+
+![Annotated order drawer with the two decisions, tracking timeline, ERP promise and invoice evidence](docs/images/order-review.png)
+
+1. Add a note to the billing case and choose **Approve Dispute**. Close the drawer and check **Audit log**. Each decision belongs to one exception. **Escalate** and **Mark Resolved** also record decisions. No email or refund is issued.
+2. With the search still on ORD-1042, select **Billing overcharge**. The queue keeps the full $205 order in view. **Export CSV** includes only the matching $50 exception.
+
+### Why can fixing a record increase exposure?
+
+Clear the filters and open **Data quality**. In a fresh demo, enter `90.00` for **INV-BAD** and choose **Validate and replay**. The invoice was unreadable before the correction. Now the billing rules can check it.
+
+![Annotated Data quality panel showing a missing carrier, an invalid tracking time and an invoice ready for replay](docs/images/data-quality.png)
+
+| Fresh workspace | Before replay | After replay |
+| --- | ---: | ---: |
+| Pending records | 3 | 2 |
+| Flagged bills | 11 | 12 |
+| Total exposure | $1,636.25 | $1,726.25 |
+
+Check **Replay history** and refresh to confirm the change persisted. For the other two sample rows, try Atlas for ORD-1061 and 2 Dec 2026 at 17:00 UTC for EV-BAD. A new private browser session gives you a separate workspace.
+
+## How the data moves
+
+```mermaid
+flowchart LR
+    A["ERP orders · CSV"] --> D["Validate and deduplicate"]
+    B["Carrier scans · JSON"] --> D
+    C["Invoices · CSV"] --> D
+    D -->|Rejected| E["Quarantine"]
+    E -->|Correct and replay| D
+    D -->|Valid| F["Match by order ID"]
+    F --> G["Calculate exposure in cents"]
+    G --> H["Dashboard"]
+    G --> I["Case review and emails"]
+    H --> J["Decision log"]
+```
 
 ## What the sample shows
 
-At 12:00 UTC on 30 December 2026, **29 exceptions across 21 orders put $1,636.25 at risk**. Eleven of 58 active orders breached their delivery promise (19.0%). The sample measures exposure at a fixed cutoff. Actual losses and monthly savings would need settlement records and a representative month of data.
+At the 30 December 2026 cutoff (12:00 UTC), 11 of 58 active orders had missed their delivery promise (19.0%). The four stalled shipments are already among the overdue orders. Confirming losses or monthly savings would require settlement records and a representative month of data.
 
 | Exception Type | Flags | Exposure |
 | --- | ---: | ---: |
@@ -49,6 +92,8 @@ python3 serve.py
 Open [localhost](http://127.0.0.1:8080). The API reads the local SQLite snapshot if present. Otherwise it imports the sample feeds in memory. After editing a feed, run ingestion again. A conflicting ID goes to quarantine and keeps the existing record intact.
 
 ### Reproduce the results in a fresh checkout
+
+**All 36 automated tests passed** on the sample batch. They cover ingestion, financial rules, report accuracy, dashboard filters, replay and case decisions. Run the last command on its own to [check the test suite](tests/) without regenerating the sample files.
 
 ```sh
 python3 -m swiftship.seed
