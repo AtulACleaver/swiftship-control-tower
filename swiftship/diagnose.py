@@ -51,27 +51,27 @@ def billing_context(order_id, findings):
         amount = usd(item.cents)
         if len(matches) == 1:
             return (f"Only {item.source_id} exceeds its rate by exactly {amount} in this batch.",
-                    f"Ask for an itemized breakdown of {item.source_id} before approving the excess.")
+                    f"Request an itemized breakdown of {item.source_id} before approving the excess.")
         carriers = sorted({bill.carrier for bill in matches})
         return (f"The same {amount} excess appears on {len(matches)} invoices across {', '.join(carriers)}.",
-                "Compare the rate cards for a common surcharge before disputing these invoices.")
+                "I’d also check whether the same surcharge appears in the carriers’ rate agreements.")
     return "", ""
 
 
-def diagnosis(case, findings):
+def diagnosis(case, findings, previous_delays):
     f, order = case.finding, case.order
     delivered = case.scan("Delivered")
     delayed = case.scan("Delayed")
     lines = [f"**{f.order_id} · {f.carrier} · {f.tier} · {f.kind} · {usd(f.cents)}**"]
     if order:
-        lines.append(f"The ERP shows {order['status'].lower()} status and a delivery promise of "
+        lines.append(f"We promised delivery by "
                      f"{stamp(order['promised_at'])}.")
     if delayed and f.kind == SLA:
         lines.append(f"{f.carrier} reported a delay on {stamp(delayed['occurred_at'])} "
                      f"({delayed['event_id']}).")
         warning = utc(order["promised_at"]) - utc(delayed["occurred_at"])
         if warning.total_seconds() > 0:
-            lines.append(f"That left {elapsed(warning)} to act before the deadline.")
+            lines.append(f"That gave us {elapsed(warning)} to follow up before the deadline.")
         index = case.events.index(delayed)
         if index + 1 < len(case.events):
             following = case.events[index + 1]
@@ -80,7 +80,7 @@ def diagnosis(case, findings):
                 lines.append(f"The next scan, out for delivery ({following['event_id']}), came "
                              f"{elapsed(interval)} later on {stamp(following['occurred_at'])}.")
     if delivered:
-        lines.append(f"The first delivery confirmation was on {stamp(delivered['occurred_at'])} "
+        lines.append(f"{f.carrier} confirmed delivery on {stamp(delivered['occurred_at'])} "
                      f"({delivered['event_id']}).")
     elif case.events:
         last = case.events[-1]
@@ -95,22 +95,51 @@ def diagnosis(case, findings):
     if f.kind == SLA:
         if delivered:
             gap = utc(delivered["occurred_at"]) - utc(order["promised_at"])
-            cause = f"Delivery missed the promise by {elapsed(gap)}. The scans give no reason for the delay."
-            action = f"Ask {f.carrier} for the dispatch log and check the customer’s credit terms."
+            cause = f"{f.carrier} delivered this order {elapsed(gap)} late. The scans don’t tell us what caused the delay."
+            action = f"I’d ask {f.carrier} for the dispatch log and check what credit the customer qualifies for."
         else:
             cause = "The deadline passed without delivery confirmation."
             action = f"Request a current location and delivery estimate from {f.carrier}."
-        paragraphs.insert(1, f"{cause} The modeled credit is {CREDIT_PERCENT[f.tier]}% of "
-                     f"{usd(order['order_cents'])}, or {usd(f.cents)}.")
+        paragraphs.insert(1, f"{cause} At {CREDIT_PERCENT[f.tier]}% of "
+                     f"{usd(order['order_cents'])}, the credit would come to {usd(f.cents)}.")
         context, check = billing_context(f.order_id, findings)
+        dispatch = case.scan("OutForDelivery")
+        if delivered and dispatch and gap in previous_delays:
+            promise = utc(order["promised_at"])
+            departure = utc(dispatch["occurred_at"])
+            arrival = utc(delivered["occurred_at"])
+            if promise < departure < arrival:
+                paragraphs[1] = (
+                    f"What stood out to me here was the timing. When {f.carrier} first marked the order out for delivery, it was already "
+                    f"{elapsed(departure - promise)} late. It arrived {elapsed(arrival - departure)} "
+                    f"later, bringing the total delay to {elapsed(arrival - promise)}. "
+                    "We still don’t know what held it up."
+                )
+                timeline = [(promise, "Delivery promised")]
+                labels = {"Delayed": "Delay reported", "OutForDelivery": "Out for delivery", "Delivered": "Delivered"}
+                for scan in (delayed, dispatch, delivered):
+                    if scan:
+                        label = labels[scan["status"]]
+                        timeline.append((utc(scan["occurred_at"]), f"{label} ({scan['event_id']})"))
+                paragraphs[2] = "\n".join(
+                    f"- {time:%d %b %Y at %H:%M:%S UTC} | {label}" for time, label in sorted(timeline)
+                )
+                paragraphs.append(
+                    f"We may owe the customer {usd(f.cents)} "
+                    f"({CREDIT_PERCENT[f.tier]}% of {usd(order['order_cents'])}). "
+                    "There’s also a separate issue with the invoice."
+                )
+                action = f"Ask {f.carrier} when the shipment reached the depot and when it left."
+        if delivered:
+            previous_delays.add(gap)
         if context:
             billing += " " + context
             action += " " + check
     elif f.kind == BILL and order["status"] == "Cancelled":
-        paragraphs.insert(1, "The charge conflicts with the ERP cancellation. Our policy assumes no charge "
-                     "for cancelled shipments. The ERP has no cancellation timestamp, so we cannot "
-                     "establish whether cancellation preceded shipment.")
-        action = "Hold this bill and compare the cancellation history with the carrier’s authorization and delivery records."
+        paragraphs.insert(1, "The first thing I’d check is when we cancelled this order. We’ve assumed there’s no charge "
+                     "for cancelled orders. There’s no cancellation timestamp in the ERP, so we can’t "
+                     "tell whether the order had already shipped.")
+        action = "I’d hold the bill until we can compare our cancellation history with the carrier’s dispatch approval and proof of delivery."
     else:
         paragraphs.insert(1, f.reason + ".")
         action = f.fix + "."
@@ -123,26 +152,26 @@ def dispute(case):
     invoice = next(i for i in case.invoices if i["invoice_id"] == f.source_id)
     delivered = case.scan("Delivered")
     if case.order["status"] == "Cancelled":
-        detail = "Our order system marks this shipment as cancelled."
+        detail = "We have this order marked as cancelled on our end."
         if delivered:
             detail += f" Your tracking shows delivery on {stamp(delivered['occurred_at'])}."
-        request = ("Please send the dispatch authorization and any proof of delivery so we can "
-                   "check them against our cancellation history. If the charge is unsupported, "
+        request = ("Could you share the dispatch approval and proof of delivery? We’ll "
+                   "check both against our cancellation history. If the charge was made in error, "
                    "please issue a credit note.")
     else:
         detail = f.reason + "."
         request = "Please provide supporting records for the charge or issue a credit note for the disputed amount."
     if invoice["amount_cents"] == case.order["rate_cents"]:
-        pricing = "The amount matches our agreed rate. We need to verify whether the shipment was authorized."
+        pricing = "The amount matches the rate we agreed on."
     else:
         pricing = f"The invoice totals {usd(invoice['amount_cents'])} against a rate of {usd(case.order['rate_cents'])}."
     return "\n\n".join([
         f"Subject: Invoice dispute for {f.source_id} / {f.order_id}",
-        f"Hello {f.carrier} billing team,",
+        f"Hi {f.carrier} team,",
         f"We’re disputing {usd(f.cents)} on invoice {f.source_id} for order {f.order_id}. {pricing}",
         detail,
         request,
-        "Thank you,\nSwiftShip Logistics | Operations",
+        "Thanks,\nSwiftShip Logistics | Operations",
     ])
 
 
@@ -151,27 +180,28 @@ def update(case):
     delivered = case.scan("Delivered")
     promise = stamp(case.order["promised_at"], brief=True)
     if delivered:
-        detail = (f"We promised delivery by {promise}. {f.carrier} confirmed delivery on "
+        detail = (f"We said we’d deliver it by {promise}. {f.carrier} confirmed it arrived on "
                   f"{stamp(delivered['occurred_at'], brief=True)}.")
-        action = "We’ll ask the carrier what caused the delay and check whether a service credit applies."
+        action = f"I’ll check with {f.carrier} to find out what happened and see if you’re eligible for a service credit."
     else:
         detail = f"We promised delivery by {promise} and have yet to receive delivery confirmation."
         action = f"We’ll contact {f.carrier} for the shipment’s location and an updated delivery estimate."
     return "\n\n".join([
         f"Subject: Delivery update for {f.order_id}",
         "Hello,",
-        f"I’m sorry your order {f.order_id} was delayed. {detail}",
-        action + " We’ll update you within one business day, even if the carrier hasn’t replied.",
-        "SwiftShip Logistics | Customer Operations",
+        f"I’m sorry we missed the delivery date for your order {f.order_id}. {detail}",
+        action + " I’ll get back to you within one business day, even if I’m still waiting to hear from the carrier.",
+        "Best,\nSwiftShip Logistics | Customer Operations",
     ])
 
 
 def render(db):
     findings = reconcile(db)
-    sections = ["# SwiftShip exception review", f"Snapshot as of {AS_OF.isoformat()}. "
-                "Amounts are exposure under the sample policies, not confirmed losses."]
+    sections = ["# SwiftShip exception review", f"These are the three largest individual issues I found as of {AS_OF:%d %b %Y at %H:%M UTC}. "
+                "The amounts show what’s at risk. We still need to confirm what we owe or can recover."]
+    previous_delays = set()
     for rank, finding in enumerate(findings[:3], 1):
-        sections.append(f"## {rank}. " + diagnosis(evidence(db, finding), findings))
+        sections.append(f"## {rank}. " + diagnosis(evidence(db, finding), findings, previous_delays))
     for kind, title, template in [(BILL, "Carrier dispute", dispute), (SLA, "Customer update", update)]:
         finding = next((f for f in findings if f.kind == kind), None)
         draft = template(evidence(db, finding)) if finding else "No eligible case."

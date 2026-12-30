@@ -1,51 +1,56 @@
 # SwiftShip exception review
 
-Snapshot as of 2026-12-30T12:00:00+00:00. Amounts are exposure under the sample policies, not confirmed losses.
+These are the three largest individual issues I found as of 30 Dec 2026 at 12:00 UTC. The amounts show what’s at risk. We still need to confirm what we owe or can recover.
 
 ## 1. **ORD-1056 · Cobalt · Enterprise · SLA breach · $190.00**
 
-Delivery missed the promise by 72 hours. The scans give no reason for the delay. The modeled credit is 10% of $1,900.00, or $190.00.
+Cobalt delivered this order 72 hours late. The scans don’t tell us what caused the delay. At 10% of $1,900.00, the credit would come to $190.00.
 
-The ERP shows active status and a delivery promise of 10 Dec 2026 at 18:00:00 UTC. Cobalt reported a delay on 10 Dec 2026 at 16:00:00 UTC (EV-1056-2). That left 2 hours to act before the deadline. The next scan, out for delivery (EV-1056-3), came 68 hours later on 13 Dec 2026 at 12:00:00 UTC. The first delivery confirmation was on 13 Dec 2026 at 18:00:00 UTC (EV-1056-4).
+We promised delivery by 10 Dec 2026 at 18:00:00 UTC. Cobalt reported a delay on 10 Dec 2026 at 16:00:00 UTC (EV-1056-2). That gave us 2 hours to follow up before the deadline. The next scan, out for delivery (EV-1056-3), came 68 hours later on 13 Dec 2026 at 12:00:00 UTC. Cobalt confirmed delivery on 13 Dec 2026 at 18:00:00 UTC (EV-1056-4).
 
 INV-1056 billed $105.00. Contracted shipping rate: $80.00. The same $25.00 excess appears on 7 invoices across Atlas, Beacon, Cobalt.
 
-**Next step** Ask Cobalt for the dispatch log and check the customer’s credit terms. Compare the rate cards for a common surcharge before disputing these invoices.
+**Next step** I’d ask Cobalt for the dispatch log and check what credit the customer qualifies for. I’d also check whether the same surcharge appears in the carriers’ rate agreements.
 
 ## 2. **ORD-1042 · Atlas · Enterprise · SLA breach · $155.00**
 
-Delivery missed the promise by 72 hours. The scans give no reason for the delay. The modeled credit is 10% of $1,550.00, or $155.00.
+What stood out to me here was the timing. When Atlas first marked the order out for delivery, it was already 66 hours late. It arrived 6 hours later, bringing the total delay to 72 hours. We still don’t know what held it up.
 
-The ERP shows active status and a delivery promise of 20 Dec 2026 at 18:00:00 UTC. Atlas reported a delay on 20 Dec 2026 at 16:00:00 UTC (EV-1042-2). That left 2 hours to act before the deadline. The next scan, out for delivery (EV-1042-3), came 68 hours later on 23 Dec 2026 at 12:00:00 UTC. The first delivery confirmation was on 23 Dec 2026 at 18:00:00 UTC (EV-1042-4).
+- 20 Dec 2026 at 16:00:00 UTC | Delay reported (EV-1042-2)
+- 20 Dec 2026 at 18:00:00 UTC | Delivery promised
+- 23 Dec 2026 at 12:00:00 UTC | Out for delivery (EV-1042-3)
+- 23 Dec 2026 at 18:00:00 UTC | Delivered (EV-1042-4)
+
+We may owe the customer $155.00 (10% of $1,550.00). There’s also a separate issue with the invoice.
 
 INV-1042 billed $150.00. Contracted shipping rate: $100.00. Only INV-1042 exceeds its rate by exactly $50.00 in this batch.
 
-**Next step** Ask Atlas for the dispatch log and check the customer’s credit terms. Ask for an itemized breakdown of INV-1042 before approving the excess.
+**Next step** Ask Atlas when the shipment reached the depot and when it left. Request an itemized breakdown of INV-1042 before approving the excess.
 
 ## 3. **ORD-1037 · Beacon · Standard · Billing overcharge · $130.00**
 
-The charge conflicts with the ERP cancellation. Our policy assumes no charge for cancelled shipments. The ERP has no cancellation timestamp, so we cannot establish whether cancellation preceded shipment.
+The first thing I’d check is when we cancelled this order. We’ve assumed there’s no charge for cancelled orders. There’s no cancellation timestamp in the ERP, so we can’t tell whether the order had already shipped.
 
-The ERP shows cancelled status and a delivery promise of 15 Dec 2026 at 18:00:00 UTC. The first delivery confirmation was on 18 Dec 2026 at 18:00:00 UTC (EV-1037-4).
+We promised delivery by 15 Dec 2026 at 18:00:00 UTC. Beacon confirmed delivery on 18 Dec 2026 at 18:00:00 UTC (EV-1037-4).
 
 INV-1037 billed $130.00. Contracted shipping rate: $130.00.
 
-**Next step** Hold this bill and compare the cancellation history with the carrier’s authorization and delivery records.
+**Next step** I’d hold the bill until we can compare our cancellation history with the carrier’s dispatch approval and proof of delivery.
 
 ## Carrier dispute
 
 ```text
 Subject: Invoice dispute for INV-1037 / ORD-1037
 
-Hello Beacon billing team,
+Hi Beacon team,
 
-We’re disputing $130.00 on invoice INV-1037 for order ORD-1037. The amount matches our agreed rate. We need to verify whether the shipment was authorized.
+We’re disputing $130.00 on invoice INV-1037 for order ORD-1037. The amount matches the rate we agreed on.
 
-Our order system marks this shipment as cancelled. Your tracking shows delivery on 18 Dec 2026 at 18:00:00 UTC.
+We have this order marked as cancelled on our end. Your tracking shows delivery on 18 Dec 2026 at 18:00:00 UTC.
 
-Please send the dispatch authorization and any proof of delivery so we can check them against our cancellation history. If the charge is unsupported, please issue a credit note.
+Could you share the dispatch approval and proof of delivery? We’ll check both against our cancellation history. If the charge was made in error, please issue a credit note.
 
-Thank you,
+Thanks,
 SwiftShip Logistics | Operations
 ```
 
@@ -56,9 +61,10 @@ Subject: Delivery update for ORD-1056
 
 Hello,
 
-I’m sorry your order ORD-1056 was delayed. We promised delivery by 10 Dec 2026 at 18:00 UTC. Cobalt confirmed delivery on 13 Dec 2026 at 18:00 UTC.
+I’m sorry we missed the delivery date for your order ORD-1056. We said we’d deliver it by 10 Dec 2026 at 18:00 UTC. Cobalt confirmed it arrived on 13 Dec 2026 at 18:00 UTC.
 
-We’ll ask the carrier what caused the delay and check whether a service credit applies. We’ll update you within one business day, even if the carrier hasn’t replied.
+I’ll check with Cobalt to find out what happened and see if you’re eligible for a service credit. I’ll get back to you within one business day, even if I’m still waiting to hear from the carrier.
 
+Best,
 SwiftShip Logistics | Customer Operations
 ```
